@@ -1132,7 +1132,6 @@ async def generate_chat_completion(
 
     if api_config.get('azure', False):
         api_version = api_config.get('api_version', '2023-03-15-preview')
-        request_url, payload = convert_to_azure_payload(url, payload, api_version)
 
         # Only set api-key header if not using Azure Entra ID authentication
         auth_type = api_config.get('auth_type', 'bearer')
@@ -1142,9 +1141,14 @@ async def generate_chat_completion(
         headers['api-version'] = api_version
 
         if is_responses:
+            # Azure Responses API uses /openai/responses with model in the
+            # request body — not the /openai/deployments/{model} path used
+            # by Chat Completions.  Skip convert_to_azure_payload() so the
+            # model field stays in the payload.
             payload = convert_to_responses_payload(payload)
-            request_url = f'{request_url}/responses?api-version={api_version}'
+            request_url = f'{url}/openai/responses?api-version={api_version}'
         else:
+            request_url, payload = convert_to_azure_payload(url, payload, api_version)
             request_url = f'{request_url}/chat/completions?api-version={api_version}'
     else:
         if is_responses:
